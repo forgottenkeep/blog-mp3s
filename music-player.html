@@ -1,0 +1,138 @@
+<!-- ─── Minimal Music Player for bearblog.dev ───
+     Paste this block into Custom HTML (header or top of a post).
+     Replace the src, data-title, and optionally data-artist values. -->
+
+<style>
+  #bb-player {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid currentColor;
+    margin-bottom: 2rem;
+    font-size: 0.8rem;
+    opacity: 0.65;
+    transition: opacity 0.2s;
+  }
+  #bb-player:hover { opacity: 1; }
+
+  #bb-play {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: inherit;
+    font-size: 0.75rem;
+    padding: 0;
+    line-height: 1;
+    flex-shrink: 0;
+    letter-spacing: 0;
+  }
+
+  #bb-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 14ch;
+    flex-shrink: 0;
+  }
+
+  #bb-track {
+    flex: 1;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.25;
+    position: relative;
+    cursor: pointer;
+    /* wider click target */
+    padding: 6px 0;
+    margin: -6px 0;
+    box-sizing: content-box;
+  }
+  #bb-track::before {
+    content: '';
+    display: block;
+    height: 1px;
+    background: currentColor;
+    opacity: 0;
+  }
+  #bb-fill {
+    position: absolute;
+    top: 6px; left: 0;
+    height: 1px;
+    width: 0%;
+    background: currentColor;
+    opacity: 4; /* multiply against parent 0.25 → full */
+    pointer-events: none;
+    transition: width 0.15s linear;
+  }
+
+  #bb-time {
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+</style>
+
+<div id="bb-player">
+  <button id="bb-play" aria-label="Play">▶</button>
+  <span id="bb-title"><!-- filled by JS --></span>
+  <div id="bb-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div id="bb-fill"></div>
+  </div>
+  <span id="bb-time">0:00</span>
+</div>
+
+<!-- Replace src with your audio URL; title/artist are optional -->
+<audio id="bb-audio"
+  src="YOUR_AUDIO_FILE.mp3"
+  data-title="Song Title"
+  data-artist="Artist Name"
+  preload="metadata">
+</audio>
+
+<script>
+(function () {
+  const audio  = document.getElementById('bb-audio');
+  const btn    = document.getElementById('bb-play');
+  const fill   = document.getElementById('bb-fill');
+  const track  = document.getElementById('bb-track');
+  const time   = document.getElementById('bb-time');
+  const title  = document.getElementById('bb-title');
+
+  const artist = audio.dataset.artist;
+  title.textContent = artist
+    ? audio.dataset.title + ' — ' + artist
+    : audio.dataset.title;
+
+  function fmt(s) {
+    if (!isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60);
+    const sec = String(Math.floor(s % 60)).padStart(2, '0');
+    return m + ':' + sec;
+  }
+
+  btn.addEventListener('click', function () {
+    if (audio.paused) { audio.play(); btn.textContent = '⏸'; }
+    else              { audio.pause(); btn.textContent = '▶'; }
+  });
+
+  audio.addEventListener('timeupdate', function () {
+    const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+    fill.style.width = pct + '%';
+    track.setAttribute('aria-valuenow', Math.round(pct));
+    time.textContent = fmt(audio.currentTime);
+  });
+
+  audio.addEventListener('ended', function () {
+    btn.textContent = '▶';
+    fill.style.width = '0%';
+    time.textContent = '0:00';
+  });
+
+  track.addEventListener('click', function (e) {
+    if (!audio.duration) return;
+    const r = track.getBoundingClientRect();
+    audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
+  });
+})();
+</script>
